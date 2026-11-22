@@ -341,11 +341,25 @@
   .g-bar.fab{top:3px;background:#4BA3D3;}          /* fabric: sky blue */
   .g-bar.sew{top:14px;background:#E8820C;}          /* production hours: orange */
   .g-today{position:absolute;top:0;width:2px;background:var(--rust);z-index:1;pointer-events:none;}
+  /* Cutting input: the one date on an order's row that is a moment rather
+     than a stretch, so it is marked where it falls instead of drawn as a bar.
+     The halo is what lets the mark be read where it lands on top of one. */
+  .g-pcd{position:absolute;top:0;bottom:0;z-index:2;pointer-events:none;}
+  .g-pcd::before{content:"";position:absolute;top:1px;bottom:1px;left:0;width:1px;
+                 background:var(--rust);opacity:0.5;}
+  .g-pcd i{position:absolute;top:50%;left:-4px;transform:translateY(-50%);font-style:normal;
+           font-size:11px;line-height:1;color:var(--rust);pointer-events:auto;cursor:help;
+           text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;}
+  .g-pcd b{position:absolute;top:50%;left:10px;transform:translateY(-50%);font-size:9px;
+           font-weight:600;color:var(--rust);white-space:nowrap;
+           text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;}
   .g-legend{display:flex;gap:18px;align-items:center;margin-top:10px;font-size:11px;color:var(--ink-soft);}
   .g-legend .sw{display:inline-block;width:14px;height:9px;border-radius:2px;margin-right:6px;vertical-align:middle;}
   .g-legend .sw.fab{background:#4BA3D3;}
   .g-legend .sw.sew{background:#E8820C;}
   .g-legend .sw.today{background:var(--rust);width:3px;height:12px;}
+  .g-legend .sw.pcd{background:none;color:var(--rust);width:auto;height:auto;font-size:11px;
+                    line-height:1;font-style:normal;}
   .g-legend .sw.y{background:#FFF0C2;}
   .g-legend .sw.o{background:#FFD9A8;}
   .g-legend .sw.r{background:#F7BBA6;}
@@ -415,6 +429,33 @@
   .zoom-close{position:absolute;top:12px;right:14px;border:1px solid var(--line);background:#fff;
               color:var(--ink);font-size:20px;line-height:1;width:32px;height:32px;cursor:pointer;}
   .zoom-close:hover{background:var(--green);color:#fff;border-color:var(--green);}
+  .zoom-share{position:absolute;top:12px;right:52px;border:1px solid var(--line);background:#fff;
+              color:var(--ink);font-size:14px;line-height:1;height:32px;padding:0 11px;cursor:pointer;
+              font-family:inherit;display:flex;align-items:center;gap:6px;}
+  .zoom-share:hover{background:var(--green);color:#fff;border-color:var(--green);}
+  /* The title has to stop before the buttons, not run under them. */
+  .zoom-card h3{margin-right:150px;}
+  /* Where the view says who it came from. Last line, far side, out of the
+     way of the figure but part of anything printed or photographed. */
+  .zoom-foot{display:flex;justify-content:flex-end;padding-top:8px;}
+  .zoom-ref{font-size:10.5px;color:var(--ink-soft);letter-spacing:0.02em;}
+  .share-pop{position:absolute;top:48px;right:14px;z-index:5;background:#fff;
+             border:1px solid var(--line);box-shadow:0 8px 20px rgba(0,0,0,0.14);
+             padding:6px;display:none;min-width:236px;}
+  .share-pop.on{display:block;}
+  .share-head{font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-soft);
+              padding:4px 9px 6px;}
+  .share-pop button{display:block;width:100%;text-align:left;font:inherit;font-size:12.5px;
+                    padding:7px 9px;border:none;background:none;cursor:pointer;color:var(--ink);}
+  .share-pop button:hover{background:var(--green-soft);color:var(--green);}
+  /* The one that carries the picture is the one to reach for first. */
+  .share-pop button.first{font-weight:600;color:var(--green);}
+  .share-pop hr{border:none;border-top:1px solid var(--line-soft);margin:4px 0;}
+  .share-note{font-size:10.5px;color:var(--ink-soft);padding:6px 9px 3px;line-height:1.45;
+              border-top:1px solid var(--line-soft);margin-top:4px;}
+  .share-text{display:none;width:100%;height:120px;margin:6px 0 0;font:inherit;font-size:11px;
+              border:1px solid var(--line);padding:6px;resize:vertical;background:var(--paper);
+              color:var(--ink);}
   .zoom-figure{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;}
   .zoom-figure{padding:4px 0 2px;}
   .zoom-figure .big{font-size:44px;font-weight:600;color:var(--green);font-variant-numeric:tabular-nums;}
@@ -427,10 +468,23 @@
 
 <div class="zoom-back" id="zoomBack">
   <div class="zoom-card">
+    <button class="zoom-share" id="zoomShare" title="Send this on">&#128279; Share</button>
     <button class="zoom-close" id="zoomClose" title="Close">&times;</button>
     <h3 id="zoomTitle"></h3>
     <div class="hint" id="zoomHint"></div>
     <div class="zoom-body" id="zoomBody"></div>
+    <div class="zoom-foot"><span class="zoom-ref">Reference: Department of Business Planning</span></div>
+    <div class="share-pop" id="sharePop">
+      <div class="share-head">Send this on</div>
+      <button class="first" data-share="sheet" id="shareSheet">Share with the picture</button>
+      <hr id="shareRule" />
+      <button data-share="whatsapp">WhatsApp</button>
+      <button data-share="mail">Email</button>
+      <button data-share="copy">Copy the text</button>
+      <button data-share="image" id="shareCopyImg">Copy the picture</button>
+      <button data-share="download" id="shareSaveImg">Save the picture</button>
+      <div class="share-note" id="shareNote"></div>
+    </div>
   </div>
 </div>
 
@@ -640,6 +694,7 @@
         <div class="g-legend">
           <span><i class="sw fab"></i>Fabric window, Fab Qty spread evenly</span>
           <span><i class="sw sew"></i>Production window, FR hour spread evenly</span>
+        <span><i class="sw pcd">&#9986;</i>Cutting input (PCD)</span>
           <span><i class="sw today"></i>Today</span>
           <span><i class="sw y"></i>90-100% of capacity</span>
           <span><i class="sw o"></i>over capacity</span>
@@ -1068,6 +1123,7 @@ var els = {};
  "signInBtn","signInBtn2","signinTitle","signinText","signinDetail","signOutBtn","accountLabel","signinBox","spinner","loadingTitle","loadingText",
  "errorBox","filterGrid","searchInput","dateFieldWrap","dateFrom","dateTo","resetBtn",
  "zoomBack","zoomClose","zoomTitle","zoomHint","zoomBody","liveWrap",
+ "zoomShare","sharePop","shareSheet","shareRule","shareCopyImg","shareSaveImg","shareNote",
  "fabLoadHint",
  "ottKpis","ottSourceNote","ottEventMs","ottDeptMs","ottStatusFilter","ottTableHint","ottTable",
  "hitTable","hitHint",
@@ -3061,6 +3117,7 @@ var GANTT_COLUMNS = [
   { name: "EWO",            w: 72,  freeze: true, num: true },
   { name: "Execution Unit", w: 96 },
   { name: "Status",         w: 94 },
+  { name: "PCD",            w: 80 },
   { name: "FR hour",        w: 84,  num: true },
   { name: "Fab Qty",        w: 78,  num: true }
 ];
@@ -3128,6 +3185,24 @@ function ganttCapacity(range, dayMap, unitKeysWanted){
 /* A window drawn across the columns that are on show. With every day visible
    that is one block; with a colour filter on it becomes one block per run of
    visible days, so a bar never implies days that are not being displayed. */
+/* The cutting input date, marked on the day it falls. Scissors because that
+   is what the date means on the floor: the order stops being a plan and
+   starts being cut. The date is written beside the mark once the columns are
+   wide enough to carry it without covering the next order's work; at every
+   width it is in the tooltip, and in the PCD column on the left. An order
+   whose PCD falls outside the drawn window keeps the column and loses the
+   mark, which is the truthful pair. */
+function ganttPcd(range, colW, atCol, r){
+  var d = dat(r, "Adjusted PCD");
+  if(d == null || d < range.from || d > range.to) return "";
+  var di = Math.round((d - range.from) / DAY);
+  if(atCol[di] == null) return "";          // a day the colour filter left out
+  var tip = esc(headerFor("Adjusted PCD") + ": " + fmtDate(d));
+  return '<div class="g-pcd" style="left:' + (atCol[di] * colW) + 'px" title="' + tip + '">'
+    + '<i title="' + tip + '">\u2702</i>'
+    + (colW >= 22 ? '<b>' + esc(fmtDate(d)) + '</b>' : '') + '</div>';
+}
+
 function ganttBar(range, colW, days, atCol, startCol, endCol, r, cls, label, qtyCol, unitWord){
   var a = dat(r, startCol), b = dat(r, endCol);
   if(a == null || b == null || b < a) return "";
@@ -3326,7 +3401,7 @@ function renderGantt(){
   // one row per order
   slice.forEach(function(r){
     var vals = [txt(r, "Buyer"), txt(r, "Team"), txt(r, "Dept"), num(r, "EWO"),
-                txt(r, "Execution Unit"), txt(r, "Status"),
+                txt(r, "Execution Unit"), txt(r, "Status"), fmtDate(dat(r, "Adjusted PCD")),
                 fmtInt(num(r, "FR hour") || 0), fmtInt(num(r, "Fab Qty") || 0)];
     html.push('<div class="g-row">' + leftCells(vals)
       + '<div class="g-track" style="width:' + trackW + 'px">'
@@ -3334,6 +3409,7 @@ function renderGantt(){
                  "Fabric quantity", "Fab Qty", "kg")
       + ganttBar(range, colW, days, atCol, "Adjusted sew start", "Adjusted sew end", r, "sew",
                  "Producible hour", "FR hour", "hours")
+      + ganttPcd(range, colW, atCol, r)
       + '</div></div>');
   });
 
@@ -5346,11 +5422,267 @@ els.searchInput.addEventListener("input", function(){
    that copy away, so nothing the dashboard holds is disturbed.
    ============================================================ */
 var zoomChart = null;
+var SHARE_REF = "Reference: Department of Business Planning";
+/* What is on screen full size, so that sending it on has something to
+   describe without reading it back out of the markup. */
+var zoomCtx = { title: "", hint: "", value: "" };
+/* The picture, drawn the moment the menu opens rather than when a button is
+   pressed. A browser only hands a file to the share sheet while the click
+   that asked for it is still warm, and drawing one takes longer than that. */
+var sharePic = null;
+
+/* The filters the view was read under, in the same words the filter bar uses.
+   A number without them is a number somebody else will read differently. */
+function shareFilterText(){
+  var bits = [els.filterSummary.textContent.trim()];
+  Array.prototype.forEach.call(els.activeChips.querySelectorAll(".chip"), function(c){
+    var t = c.textContent.trim();
+    if(t) bits.push(t);
+  });
+  return bits.filter(Boolean).join(" \u00b7 ");
+}
+
+function shareText(){
+  var lines = [];
+  if(zoomCtx.title) lines.push(zoomCtx.title);
+  if(zoomCtx.value) lines.push(zoomCtx.value);
+  if(zoomCtx.hint) lines.push(zoomCtx.hint);
+  lines.push("");
+  lines.push("Filters: " + shareFilterText());
+  lines.push("As of " + fmtDate(TODAY));
+  lines.push("");
+  lines.push(SHARE_REF);
+  if(/^https?:/.test(location.href)) lines.push(location.href);
+  return lines.join("\n");
+}
+
+function zoomCanvas(){ return els.zoomBody.querySelector("canvas"); }
+
+function picName(){
+  return ((zoomCtx.title || "chart").replace(/[^A-Za-z0-9 _-]/g, "").trim()
+    .replace(/\s+/g, "-") || "chart") + ".png";
+}
+
+/* The picture, drawn onto white with its title, its filters and its source,
+   because a chart that arrives on a phone arrives without this page around
+   it. Chart.js draws on a transparent canvas, which would reach WhatsApp as
+   a black rectangle. */
+function zoomPng(cb){
+  var cv = zoomCanvas();
+  if(!cv){ cb(null); return; }
+  var pad = 18, head = 44, foot = 34;
+  var out = document.createElement("canvas");
+  out.width = cv.width + pad * 2;
+  out.height = cv.height + head + foot;
+  var g = out.getContext("2d");
+  g.fillStyle = "#FFFFFF";
+  g.fillRect(0, 0, out.width, out.height);
+  g.drawImage(cv, pad, head);
+  g.fillStyle = "#006040";
+  g.font = "600 17px Georgia, serif";
+  g.fillText(zoomCtx.title || "", pad, 25);
+  g.fillStyle = "#6B7280";
+  g.font = "11px Arial, sans-serif";
+  var f = shareFilterText();
+  g.fillText(f.length > 150 ? f.slice(0, 147) + "..." : f, pad, 38);
+  g.fillText("As of " + fmtDate(TODAY), pad, out.height - 12);
+  g.textAlign = "right";
+  g.fillStyle = "#1C1F22";
+  g.fillText(SHARE_REF, out.width - pad, out.height - 12);
+  out.toBlob(function(b){ cb(b); }, "image/png");
+}
+
+function shareNote(msg){
+  els.shareNote.textContent = msg || "";
+  els.shareNote.style.display = msg ? "" : "none";
+}
+
+/* Can this browser hand a real file to WhatsApp, to mail, to whatever else
+   the machine has? Chrome and Edge on Windows and Android can; some cannot,
+   and there the picture is saved instead. */
+function canSendPicture(){
+  return !!(sharePic && navigator.canShare && navigator.canShare({ files: [sharePic] }));
+}
+
+function openShare(){
+  var hasPic = !!zoomCanvas();
+  els.shareCopyImg.style.display = hasPic ? "" : "none";
+  els.shareSaveImg.style.display = hasPic ? "" : "none";
+  els.shareSheet.style.display = "none";
+  els.shareRule.style.display = "none";
+  sharePic = null;
+  shareNote(hasPic ? "Preparing the picture..." : "The filters above travel with whatever you send.");
+  els.sharePop.classList.add("on");
+  if(!hasPic) return;
+  zoomPng(function(blob){
+    if(!blob || !els.sharePop.classList.contains("on")) return;
+    try{ sharePic = new File([blob], picName(), { type: "image/png" }); }
+    catch(e){ sharePic = null; }
+    if(canSendPicture()){
+      els.shareSheet.style.display = "";
+      els.shareRule.style.display = "";
+      shareNote("The picture and the filters go together.");
+    }else{
+      /* No sheet on this browser. A mailto: or wa.me link has nowhere to put
+         a file, so saying so beats a link that arrives without its chart. */
+      shareNote("This browser cannot attach a picture to a link, so WhatsApp and "
+        + "Email will save it for you to attach.");
+    }
+  });
+}
+function closeShare(){ els.sharePop.classList.remove("on"); }
+
+els.zoomShare.addEventListener("click", function(e){
+  e.stopPropagation();
+  if(els.sharePop.classList.contains("on")) closeShare(); else openShare();
+});
+els.sharePop.addEventListener("click", function(e){ e.stopPropagation(); });
+
+els.sharePop.addEventListener("click", function(e){
+  var b = e.target.closest ? e.target.closest("[data-share]") : null;
+  if(!b) return;
+  var how = b.getAttribute("data-share");
+  var txt = shareText();
+
+  if(how === "sheet"){
+    /* Called straight from the click, with the file already in hand. */
+    if(!canSendPicture()){ savePng("The picture has been saved instead."); return; }
+    navigator.share({ files: [sharePic], title: zoomCtx.title || "EWO Life Cycle Dashboard",
+                      text: txt }).then(function(){
+      shareNote("Sent.");
+      closeShare();
+    }, function(err){
+      if(err && err.name === "AbortError") return;      // the reader changed their mind
+      savePng("That did not go through, so the picture has been saved instead.");
+    });
+    return;
+  }
+
+  if(how === "whatsapp" || how === "mail"){
+    /* Neither link can carry a file. If the sheet is there it is the better
+       road and takes the picture with it; if not, the picture is saved first
+       so there is something to attach when the window opens. */
+    if(canSendPicture()){
+      navigator.share({ files: [sharePic], title: zoomCtx.title || "EWO Life Cycle Dashboard",
+                        text: txt }).then(function(){
+        shareNote("Sent.");
+        closeShare();
+      }, function(err){
+        if(err && err.name === "AbortError") return;
+        openLinkShare(how, txt);
+      });
+      return;
+    }
+    openLinkShare(how, txt);
+    return;
+  }
+
+  if(how === "copy"){
+    copyText(txt, "Text copied. Paste it anywhere.");
+  }else if(how === "image"){
+    /* The clipboard will only take a picture while the click is still warm,
+       so the item is handed over as a promise of one, which is the one way a
+       browser will wait. */
+    if(typeof ClipboardItem === "undefined" || !navigator.clipboard || !navigator.clipboard.write){
+      savePng("This browser cannot copy a picture, so it has been saved instead.");
+      return;
+    }
+    var pending = new Promise(function(res, rej){
+      zoomPng(function(blob){ if(blob) res(blob); else rej(new Error("no picture")); });
+    });
+    try{
+      navigator.clipboard.write([new ClipboardItem({ "image/png": pending })]).then(function(){
+        shareNote("Picture copied. Paste it into WhatsApp or mail.");
+      }, function(){
+        savePng("This browser would not copy a picture, so it has been saved instead.");
+      });
+    }catch(err){
+      savePng("This browser would not copy a picture, so it has been saved instead.");
+    }
+  }else if(how === "download"){
+    savePng("Saved. Attach it from your downloads.");
+  }
+});
+
+/* The old road: open WhatsApp or the mail window with the text, having first
+   put the picture somewhere it can be attached from. */
+function openLinkShare(how, txt){
+  var hasPic = !!zoomCanvas();
+  function go(){
+    if(how === "whatsapp"){
+      window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank", "noopener");
+    }else{
+      var subj = (zoomCtx.title || "EWO Life Cycle Dashboard") + " \u2014 Business Planning";
+      location.href = "mailto:?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(txt);
+    }
+  }
+  if(!hasPic){ go(); closeShare(); return; }
+  savePng("Picture saved to your downloads \u2014 attach it to the "
+    + (how === "whatsapp" ? "WhatsApp" : "mail") + " window that just opened.");
+  go();
+}
+
+/* The picture, written to a file. The name is the panel's own title, with
+   anything a file system would object to taken out. */
+function savePng(note){
+  zoomPng(function(blob){
+    if(!blob){ shareNote("There is no picture on this one."); return; }
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = picName();
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+    shareNote(note || "Saved. Attach it from your downloads.");
+  });
+}
+
+function copyText(txt, ok){
+  function offer(){
+    /* The clipboard is refused often enough -- an unfocused window, a browser
+       that wants a sterner gesture -- that the last word cannot be "no". The
+       text is handed over, already selected, for Ctrl+C. */
+    var ta = document.getElementById("shareText");
+    if(!ta){
+      ta = document.createElement("textarea");
+      ta.id = "shareText";
+      ta.className = "share-text";
+      ta.readOnly = true;
+      els.sharePop.insertBefore(ta, els.shareNote);
+    }
+    ta.value = txt;
+    ta.style.display = "";
+    ta.focus();
+    ta.select();
+    shareNote("Press Ctrl+C to copy the text above.");
+  }
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = txt;
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    var done = false;
+    try{ done = document.execCommand("copy"); }catch(e){}
+    document.body.removeChild(ta);
+    if(done) shareNote(ok); else offer();
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){ shareNote(ok); }, fallback);
+  }else fallback();
+}
 
 function closeZoom(){
   if(zoomChart){ zoomChart.destroy(); zoomChart = null; }
   els.zoomBody.innerHTML = "";
   els.zoomBack.classList.remove("on");
+  closeShare();
+  shareNote("");
+  sharePic = null;
+  var ta = document.getElementById("shareText");
+  if(ta) ta.style.display = "none";
 }
 
 function openZoomChart(canvasId, title, hint){
@@ -5360,6 +5692,7 @@ function openZoomChart(canvasId, title, hint){
   document.querySelector(".zoom-card").classList.remove("small");
   els.zoomTitle.textContent = title || "";
   els.zoomHint.textContent = hint || "";
+  zoomCtx = { title: title || "", hint: hint || "", value: "" };
   var cv = document.createElement("canvas");
   els.zoomBody.appendChild(cv);
   els.zoomBack.classList.add("on");
@@ -5378,6 +5711,7 @@ function openZoomTable(wrap, title, hint){
   document.querySelector(".zoom-card").classList.remove("small");
   els.zoomTitle.textContent = title || "";
   els.zoomHint.textContent = hint || "";
+  zoomCtx = { title: title || "", hint: hint || "", value: "" };
   var box = document.createElement("div");
   box.className = "zoom-table";
   var copy = wrap.cloneNode(true);
@@ -5393,6 +5727,7 @@ function openZoomCard(label, value, foot){
   document.querySelector(".zoom-card").classList.add("small");
   els.zoomTitle.textContent = label || "";
   els.zoomHint.textContent = "";
+  zoomCtx = { title: label || "", hint: foot || "", value: value || "" };
   els.zoomBody.innerHTML = '<div class="zoom-figure"><div class="big">' + esc(value || "")
     + '</div><div class="cap">' + esc(foot || "") + '</div></div>';
   els.zoomBack.classList.add("on");
@@ -5430,6 +5765,7 @@ document.addEventListener("click", function(e){
 });
 
 els.zoomBack.addEventListener("click", function(e){
+  closeShare();                                         // any click outside the menu
   if(e.target === els.zoomBack) closeZoom();            // backdrop only, not the card
 });
 els.zoomClose.addEventListener("click", closeZoom);
