@@ -459,6 +459,10 @@
      four columns stretched across the whole screen. */
   .lock-matrix{table-layout:fixed;width:auto;}
   .lock-matrix th,.lock-matrix td{width:118px;white-space:normal;}
+  /* The totals row is a heading that carries numbers, so it reads as the
+     table's own summary rather than as another band of column names. */
+  .lock-matrix thead tr.tot th{background:var(--gold-soft);color:var(--ink);font-weight:700;
+                               border-bottom:2px solid var(--gold);}
   .share-pop{position:absolute;top:48px;right:14px;z-index:5;background:var(--card);
              border:1px solid var(--line);box-shadow:0 8px 20px rgba(0,0,0,0.14);
              padding:6px;display:none;min-width:236px;}
@@ -3342,8 +3346,18 @@ function renderLockMatrix(){
     if(!isLocked(r) && stillOpen(r) && days != null && days > t)
       flagged[row[0]] = (flagged[row[0]] || 0) + 1;
   });
+  var totOrders = 0, totOver = 0;
+  LOCK_TARGET_DAYS.forEach(function(row){
+    totOrders += count[row[0]] || 0;
+    totOver += flagged[row[0]] || 0;
+  });
+  /* The two counted columns add up, and the sum belongs at the top where the
+     eye lands before it starts reading rows. */
   var head = '<thead><tr><th class="num">Duration</th><th class="num">Lock days</th>'
-    + '<th class="num">Orders</th><th class="num">Over</th></tr></thead>';
+    + '<th class="num">Orders</th><th class="num">Over</th></tr>'
+    + '<tr class="tot"><th class="num">All</th><th class="num"></th>'
+    + '<th class="num">' + fmtInt(totOrders) + '</th>'
+    + '<th class="num">' + (totOver ? fmtInt(totOver) : "") + '</th></tr></thead>';
   var body = LOCK_TARGET_DAYS.map(function(row){
     var over = flagged[row[0]] || 0;
     return '<tr' + (over ? ' class="hl"' : '') + '><td class="num">' + fmtInt(row[0]) + '</td>'
@@ -5379,6 +5393,17 @@ function planAndDone(orders, startCol, endCol, qtyCol, doneByOrder, g, win){
   return { plan: plan, done: done };
 }
 
+/* Every sewing record belonging to the orders on screen, whatever date it
+   carries. What an order has produced does not stop being true because the
+   reader asked about December: a plan day in December is still covered by
+   work done in November, and showing it as owed would be a lie about the
+   floor. Only the actual line is dated by the day the work happened, which
+   is why a future date carries no line. */
+function sewAllInScope(){
+  var join = orderJoin();
+  return SEW.filter(function(s){ return !join || join(s.ewo, s.buyer, s.unit); });
+}
+
 function sewDoneByOrder(rows){
   var out = {};
   rows.forEach(function(s){
@@ -5389,7 +5414,11 @@ function sewDoneByOrder(rows){
   return out;
 }
 
-function fabDoneByOrder(win){
+/* The same for fabric, and for the same reason: every fresh delivery against
+   these orders, whenever it landed. The reader's example is the rule -- 500 kg
+   planned a day and 1,800 delivered on the third day covers day one, day two,
+   day three and 300 kg of day four, with 200 still owed on it. */
+function fabDoneByOrder(){
   var join = orderJoin(), out = {};
   DELIV.forEach(function(r){
     if(dt_(r, "DeliveryType").toLowerCase().indexOf("fresh") === -1) return;
@@ -5561,7 +5590,7 @@ function renderFabricFloor(){
   var act = freshDeliveryBuckets(g, win);
   var keys = chartKeys(act, planSr, win, g);
   var cap = fabricCapacitySeries(keys, g);
-  var fabDone = fabDoneByOrder(win);
+  var fabDone = fabDoneByOrder();
   var pd = planAndDone(filtered, "Adjusted Fabric Start", "Adjusted Fabric End", "InHouse",
                        fabDone, g, win);
   var planAt = pd.plan;
@@ -5687,17 +5716,10 @@ function renderSewFloor(){
     h.textContent = a.replace("{g}", word);
   });
 
-  if(!rows.length){
-    ["sewCapChart", "sewEffChart"].forEach(destroyChart);
-    Object.keys(charts).forEach(function(id){ if(id.indexOf("sewU_") === 0) destroyChart(id); });
-    els.sewKpis.innerHTML = "";
-    els.sewUnitGrid2.innerHTML = "";
-    els.sewUnitTable.innerHTML = '<tbody><tr><td class="empty-note">'
-      + 'No sewing day falls inside this filter.</td></tr></tbody>';
-    els.sewHint.textContent = "The sewing sheet has " + fmtInt(SEW.length)
-      + " line-days, none of them inside the current filter.";
-    return;
-  }
+  /* No sewing recorded inside the window is not a reason to draw nothing.
+     A reader asking about next month wants to see the plan that is coming and
+     how much of it is already covered; the only thing a future window cannot
+     have is a line of work done on those days. */
 
   // ---- what the floor did, bucketed ----
   var avail = {}, util = {}, prod = {}, lost = {}, pieces = {};
@@ -5723,7 +5745,7 @@ function renderSewFloor(){
   var capSeries = capacitySeries(keys, g, wantKeys);
   /* Each order's output laid against its own plan days, so work done early
      shows as the plan day it covered. */
-  var sewDone = sewDoneByOrder(rows);
+  var sewDone = sewDoneByOrder(sewAllInScope());
   var pd = planAndDone(filtered, "Adjusted sew start", "Adjusted sew end", "FR hour", sewDone, g, win);
   capPlanActualChart("sewCapChart", keys, g, capSeries,
     keys.map(function(k){ return pd.plan[k] || 0; }),
@@ -5764,6 +5786,7 @@ function renderSewFloor(){
   });
 
   var units = sewUnits(rows);
+  var allSew = sewAllInScope();
   Object.keys(charts).forEach(function(id){ if(id.indexOf("sewU_") === 0) destroyChart(id); });
   var unitPlan = {}, unitAct = {}, unitCap = {};
   units.forEach(function(u, i){
@@ -5798,8 +5821,11 @@ function renderSewFloor(){
       var k = bucketKey(s.d, g);
       a[k] = (a[k] || 0) + hrs(s.prodMin);
     });
+    /* The line is the window's own work; the green is all this unit has ever
+       produced against these orders, laid on the days it was planned for. */
+    var mineAll = allSew.filter(function(s){ return unitKey(s.unit) === unitKey(u); });
     var upd = planAndDone(mine, "Adjusted sew start", "Adjusted sew end", "FR hour",
-                          sewDoneByOrder(mineRows), g, win);
+                          sewDoneByOrder(mineAll), g, win);
     var kk = CAPACITY.unitKeys[unitKey(u)] ? [unitKey(u)] : null;
     capPlanActualChart("sewU_" + i, keys, g, kk ? capacitySeries(keys, g, kk) : null,
       keys.map(function(k){ return upd.plan[k] || 0; }),
@@ -5870,10 +5896,14 @@ function renderSewFloor(){
     return '<div class="kpi"><div class="label">' + esc(t[0]) + '</div><div class="value">' + esc(t[1])
       + '</div><div class="foot">' + esc(t[2]) + '</div></div>'; }).join("");
 
-  els.sewHint.textContent = "From the sew sheet: " + fmtInt(rows.length) + " line-days across "
-    + fmtInt(Object.keys(byUnit).length) + " unit" + (Object.keys(byUnit).length === 1 ? "" : "s")
-    + ", " + fmtDate(lo) + " to " + fmtDate(hi)
-    + ". Hours throughout; the sheet's minutes divided by 60.";
+  els.sewHint.textContent = rows.length
+    ? ("From the sew sheet: " + fmtInt(rows.length) + " line-days across "
+       + fmtInt(Object.keys(byUnit).length) + " unit" + (Object.keys(byUnit).length === 1 ? "" : "s")
+       + ", " + fmtDate(lo) + " to " + fmtDate(hi)
+       + ". Hours throughout; the sheet's minutes divided by 60.")
+    : ("No sewing recorded in this window, so there is no actual line. The plan is still"
+       + " drawn, and the green part of it is what these orders have produced on other days."
+       + " The sheet holds " + fmtInt(SEW.length) + " line-days in all.");
   els.sewCapHint.textContent = "The blue band is the Capacity sheet in the EWO workbook. The bar is the"
     + " EWO plan for each day, green for the part the floor has produced and gold for the part still"
     + " owed. The line is what actually came off the floor, which can run past the plan.";
