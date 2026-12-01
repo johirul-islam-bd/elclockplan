@@ -66,6 +66,7 @@ window.EWO_CONFIG = {
 
   /* How often, in seconds, an open page checks whether the files changed.
      The ERP calendar is re-read on the same beat. */
+   /*overview, attention, timeline, capacity, ott, delivery, summary, orders*/
   USER_ACCESS: {
     "razib.hossain@epylliongroup.com": {
       tabs:   ["overview", "attention", "ott", "orders"],
