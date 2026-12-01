@@ -75,7 +75,6 @@ window.EWO_CONFIG = {
       units:  ["ESL"],
       label:  "M&S and Carhartt"
     },
-     {
     "ruwan@epylliongroup.com": {
       tabs:   ["attention","timeline","capacity", "ott", "orders"]
     }
