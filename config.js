@@ -66,6 +66,16 @@ window.EWO_CONFIG = {
 
   /* How often, in seconds, an open page checks whether the files changed.
      The ERP calendar is re-read on the same beat. */
-  POLL_SECONDS: 300
+  USER_ACCESS: {
+    "razib.hossain@epylliongroup.com": {
+      tabs:   ["overview", "attention", "ott", "orders"],
+      teams:  ["M2"]
+    },
+    "shahin@epylliongroup.com": {
+      units: ["DKL", "EKWL"]
+    }
+  },
+
+   POLL_SECONDS: 300
 
 };
