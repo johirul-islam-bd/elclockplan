@@ -78,7 +78,19 @@ window.EWO_CONFIG = {
     "ruwan@epylliongroup.com": {
       tabs:   ["attention","timeline","capacity", "ott", "orders"]
     },
+     "ashique@epylliongroup.com": {
+      tabs:   ["attention","timeline","capacity", "ott", "orders"]
+    },
+     "bp2@epylliongroup.com": {
+      tabs:   ["attention","timeline","capacity", "ott", "orders"]
+    },
      "bp3@epylliongroup.com": {
+      tabs:   ["attention","timeline","capacity", "ott", "orders"]
+    },
+     "bp4@epylliongroup.com": {
+      tabs:   ["attention","timeline","capacity", "ott", "orders"]
+    },
+     "r.mahmud@epylliongroup.com": {
       tabs:   ["attention","timeline","capacity", "ott", "orders"]
     }
   },
