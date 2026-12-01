@@ -77,6 +77,9 @@ window.EWO_CONFIG = {
     },
     "ruwan@epylliongroup.com": {
       tabs:   ["attention","timeline","capacity", "ott", "orders"]
+    },
+     "bp3@epylliongroup.com": {
+      tabs:   ["attention","timeline","capacity", "ott", "orders"]
     }
   },
 
