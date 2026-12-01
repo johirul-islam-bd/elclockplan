@@ -68,12 +68,16 @@ window.EWO_CONFIG = {
      The ERP calendar is re-read on the same beat. */
    /*overview, attention, timeline, capacity, ott, delivery, summary, orders*/
   USER_ACCESS: {
-    "razib.hossain@epylliongroup.com": {
-      tabs:   ["overview", "attention", "ott", "orders"],
-      teams:  ["M2"]
+    "talktoj@epylliongroup.com": {
+      tabs:   ["overview", "attention","timeline", "ott", "delivery", "summary", "orders"],
+      buyers: ["M&S", "Carhartt"],
+      teams:  ["M1"],
+      units:  ["ESL"],
+      label:  "M&S and Carhartt"
     },
-    "shahin@epylliongroup.com": {
-      units: ["DKL", "EKWL"]
+     {
+    "ruwan@epylliongroup.com": {
+      tabs:   ["attention","timeline","capacity", "ott", "orders"],
     }
   },
 
