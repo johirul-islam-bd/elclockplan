@@ -460,9 +460,14 @@
   .lock-matrix{table-layout:fixed;width:auto;}
   .lock-matrix th,.lock-matrix td{width:118px;white-space:normal;}
   /* The totals row is a heading that carries numbers, so it reads as the
-     table's own summary rather than as another band of column names. */
+     table's own summary rather than as another band of column names. Both
+     header rows stay put while the twenty-seven bands scroll under them: a
+     count with its column name off screen is a count nobody can read. The
+     first row is given a fixed height so the second knows where to stop. */
+  .lock-matrix thead tr:first-child th{height:30px;top:0;z-index:4;}
   .lock-matrix thead tr.tot th{background:var(--gold-soft);color:var(--ink);font-weight:700;
-                               border-bottom:2px solid var(--gold);}
+                               border-bottom:2px solid var(--gold);
+                               position:sticky;top:30px;z-index:3;}
   .share-pop{position:absolute;top:48px;right:14px;z-index:5;background:var(--card);
              border:1px solid var(--line);box-shadow:0 8px 20px rgba(0,0,0,0.14);
              padding:6px;display:none;min-width:236px;}
@@ -3206,7 +3211,7 @@ var ALERTS = [
     detail: "Fabric begins later than the earliest date it was needed",
     test: function(r){ var a = dat(r,"Adjusted Fabric Start"), b = dat(r,"Min FRD");
                        return a != null && b != null && a > b; } },
-  { key: "unlockedSoon", sev: "mid", title: "Unlocked, fabric within 30 days",
+  { key: "unlockedSoon", sev: "mid", title: "Not Locked - Fabric start plan within next 1-30 days",
     detail: "Fabric starts soon but the order is not confirmed",
     test: function(r){ if(txt(r,"Status").toLowerCase().indexOf("locked") === 0) return false;
                        var d = dat(r,"Adjusted Fabric Start");
@@ -3214,7 +3219,18 @@ var ALERTS = [
   { key: "onHold", sev: "mid", title: "On hold or blocked",
     detail: "Needs a decision before planning can move",
     test: function(r){ var s = txt(r,"Status").toLowerCase();
-                       return s.indexOf("hold") !== -1 || s.indexOf("block") !== -1; } },
+                       return s.indexOf("hold") !== -1 || s.indexOf("block") !== -1; },
+    /* Two different decisions sit behind one number, taken by different
+       people: the split is worth more than the total. */
+    note: function(hits){
+      var hold = 0, blocked = 0;
+      hits.forEach(function(r){
+        var s = txt(r, "Status").toLowerCase();
+        if(s.indexOf("hold") !== -1) hold++;
+        else blocked++;
+      });
+      return fmtInt(hold) + " on hold · " + fmtInt(blocked) + " blocked";
+    } },
   { key: "noPcd", sev: "mid", title: "No PCD set",
     detail: "Adjusted PCD is blank on an order that is otherwise ready to schedule",
     /* A blocked, held or cancelled order has nothing to schedule, so a
@@ -3274,9 +3290,12 @@ function renderAlerts(){
     var qty = hits.reduce(function(s, r){ return s + (num(r, "Order Qty") || 0); }, 0);
     var btn = document.createElement("button");
     btn.className = "alert sev-" + a.sev + (activeAlert === a.key ? " on" : "");
+    var note = a.note ? a.note(hits) : "";
     btn.innerHTML = '<span class="n">' + fmtInt(hits.length) + '</span>'
       + '<span class="t">' + esc(a.title) + '</span>'
-      + '<span class="d">' + esc(a.detail) + '<br/>' + fmtInt(qty) + ' pcs</span>';
+      + '<span class="d">' + esc(a.detail) + '<br/>'
+      + (note ? '<strong>' + esc(note) + '</strong><br/>' : '')
+      + fmtInt(qty) + ' pcs</span>';
     btn.addEventListener("click", function(){
       activeAlert = (activeAlert === a.key) ? null : a.key;
       page = 0;
