@@ -2207,6 +2207,7 @@ function ingest(bundle){
   }
   SEW = buildSew(bundle.Sew);
   applyAccessData();                 // the same scope, on the records that carry it
+  buildUnitOfOrder();                // one unit vocabulary for plan and delivered alike
   cachedOttGrid = bundle.ActualEv || [];
   cachedOttSheet = bundle.OttSheet || null;
   cachedSheetNames = bundle.SheetNames || [];
@@ -5580,6 +5581,31 @@ function sewUnits(rows){
    chart for them is the mill delivering to itself. */
 var TEXTILE_UNITS = cfg("TEXTILE_UNITS", ["EFL", "EKL"]).map(unitKey);
 
+/* Which unit an order belongs to, asked of the EWO sheet rather than of the
+   delivery sheet. The plan half of every per-unit chart is grouped by the
+   order's Execution Unit; grouping the delivered half by whatever the
+   delivery file happens to call the unit made two columns that could never
+   line up, and every unit but one read zero delivered. One vocabulary for
+   both halves is the only arrangement in which the comparison means
+   anything. */
+var UNIT_OF_ORDER = {};
+function buildUnitOfOrder(){
+  UNIT_OF_ORDER = {};
+  ROWS.forEach(function(r){
+    var u = txt(r, "Execution Unit");
+    if(u) UNIT_OF_ORDER[String(num(r, "EWO"))] = u;
+  });
+}
+
+/* The delivery sheet's own idea of the unit, for an order the EWO sheet does
+   not carry. BeneficieryUnit is the unit the fabric was delivered TO, which
+   is the question here; ExecutionUnit is used when it is the only one filled. */
+function deliveryUnit(r){
+  var own = UNIT_OF_ORDER[String(dn(r, "ExportOrderNo"))];
+  if(own) return own;
+  return dt_(r, "BeneficieryUnit") || dt_(r, "ExecutionUnit") || "(blank)";
+}
+
 function freshDeliveryByUnit(g, win){
   var join = orderJoin(), out = {};
   DELIV.forEach(function(r){
@@ -5589,8 +5615,10 @@ function freshDeliveryByUnit(g, win){
     if(win && win.from != null && x < win.from) return;
     if(win && win.to != null && x > win.to) return;
     if(join && !join(dn(r, "ExportOrderNo"), dt_(r, "Buyer"), dt_(r, "BeneficieryUnit"))) return;
-    var u = dt_(r, "ExecutionUnit") || dt_(r, "BeneficieryUnit") || "(blank)";
-    var by = out[u] || (out[u] = {});
+    /* Keyed on the letters alone, as everywhere else: a unit spelled with a
+       stray space in one sheet is the same unit. */
+    var uk = unitKey(deliveryUnit(r));
+    var by = out[uk] || (out[uk] = {});
     var k = bucketKey(x, g);
     by[k] = (by[k] || 0) + dn(r, "DeliveryQtyKg");
   });
@@ -5621,11 +5649,18 @@ function renderFabricFloor(){
 
   var byUnit = freshDeliveryByUnit(g, win);
   var units = {};
-  Object.keys(byUnit).forEach(function(u){ units[unitKey(u)] = u; });
+  /* The orders name the units; the delivery keys are letters only, so any
+     unit that delivered but has no order on screen is given its own key as
+     a last-resort label. */
   filtered.forEach(function(r){
     var u = txt(r, "Execution Unit");
     if(u && !units[unitKey(u)]) units[unitKey(u)] = u;
   });
+  DELIV.forEach(function(r){
+    var u = deliveryUnit(r);
+    if(u && !units[unitKey(u)]) units[unitKey(u)] = u;
+  });
+  Object.keys(byUnit).forEach(function(uk){ if(!units[uk]) units[uk] = uk; });
   /* The textile's own units are where the fabric is made, not where it is
      delivered to; listing them here asks a garments question of a mill. Set
      TEXTILE_UNITS in config.js to change the list. */
@@ -5639,7 +5674,7 @@ function renderFabricFloor(){
     var mine = filtered.filter(function(r){ return unitKey(txt(r, "Execution Unit")) === unitKey(u); });
     var at = planAndDone(mine, "Adjusted Fabric Start", "Adjusted Fabric End", "InHouse",
                          fabDone, g, win).plan;
-    var a = byUnit[u] || {};
+    var a = byUnit[unitKey(u)] || {};
     uPlan[u] = keys.reduce(function(t, k){ return t + (at[k] || 0); }, 0);
     uAct[u] = keys.reduce(function(t, k){ return t + (a[k] || 0); }, 0);
   });
@@ -5653,7 +5688,7 @@ function renderFabricFloor(){
     var mine = filtered.filter(function(r){ return unitKey(txt(r, "Execution Unit")) === unitKey(u); });
     var upd = planAndDone(mine, "Adjusted Fabric Start", "Adjusted Fabric End", "InHouse",
                           fabDone, g, win);
-    var a = byUnit[u] || {};
+    var a = byUnit[unitKey(u)] || {};
     capPlanActualChart("fabU_" + i, keys, g, null,
       keys.map(function(k){ return upd.plan[k] || 0; }),
       keys.map(function(k){ return a[k] == null ? null : a[k]; }), "kg",
@@ -5794,10 +5829,17 @@ function renderSewFloor(){
   }
 
   // ---- the same chart, one per unit ----
+  /* Keyed on the unit's letters alone. The Capacity sheet and the sewing
+     sheet do not always spell a unit the same way -- a space, a capital --
+     and the list of units to show is built from the Capacity sheet's
+     spelling. Keyed on the raw string, a unit whose two sheets disagreed
+     found nothing here: its rows were dropped from the table and from the
+     Actual production total, which is why that figure read low. */
   var byUnit = {};
   rows.forEach(function(s){
-    var u = byUnit[s.unit] || (byUnit[s.unit] = { avail: 0, util: 0, prod: 0, lost: 0, pcs: 0,
-                                                  days: {}, sewers: 0, helpers: 0, rows: 0 });
+    var uk = unitKey(s.unit);
+    var u = byUnit[uk] || (byUnit[uk] = { avail: 0, util: 0, prod: 0, lost: 0, pcs: 0,
+                                          days: {}, sewers: 0, helpers: 0, rows: 0 });
     u.avail += s.availMin; u.util += s.utilMin; u.prod += s.prodMin;
     u.lost += s.lostMin; u.pcs += s.pcs; u.rows++;
     u.sewers += s.sewers; u.helpers += s.people - s.sewers;
@@ -5877,12 +5919,12 @@ function renderSewFloor(){
       + '<td class="num">' + (workers ? fmt1(v.pcs / workers) : "0") + '</td>';
   }
   var body = units.map(function(u){
-    return '<tr>' + cells(u, byUnit[u], unitCap[u], unitPlan[u], unitAct[u]) + '</tr>';
+    return '<tr>' + cells(u, byUnit[unitKey(u)], unitCap[u], unitPlan[u], unitAct[u]) + '</tr>';
   }).join("");
   var tot = { avail: 0, util: 0, prod: 0, lost: 0, pcs: 0, sewers: 0, helpers: 0, rows: 0, days: {} };
   var totCap = 0, totPlan = 0, totAct = 0;
   units.forEach(function(u){
-    var v = byUnit[u];
+    var v = byUnit[unitKey(u)];
     totCap += unitCap[u]; totPlan += unitPlan[u]; totAct += unitAct[u];
     if(!v) return;
     tot.avail += v.avail; tot.util += v.util; tot.prod += v.prod; tot.lost += v.lost;
@@ -5899,16 +5941,27 @@ function renderSewFloor(){
   // ---- the tiles ----
   var capTotal = capSeries ? capSeries.reduce(function(a, v){ return a + v; }, 0) : 0;
   var planTotal = keys.reduce(function(a, k){ return a + (planAt[k] || 0); }, 0);
+  /* Capacity for the days the floor actually recorded, which is the only
+     capacity the recorded manning can be measured against. Against the whole
+     chart -- months of capacity beside six days of work -- the percentage
+     was arithmetic without a meaning. */
+  var recKeys = Object.keys(avail).map(Number).sort(function(a, b){ return a - b; });
+  var capRec = recKeys.length ? capacitySeries(recKeys, g, wantKeys) : null;
+  var capRecTotal = capRec ? capRec.reduce(function(a, v){ return a + v; }, 0) : 0;
+  var daysWorked = Object.keys(tot.days).length;
+  var span = "across the " + fmtInt(keys.length) + " "
+    + (g === "day" ? "day" : (g === "week" ? "week" : "month")) + (keys.length === 1 ? "" : "s")
+    + " on screen";
   var tiles = [
     ["Sewing capacity", fmtInt(capTotal), CAPACITY.days
-      ? "hours from the Capacity sheet, for the units these orders belong to"
+      ? "hours from the Capacity sheet " + span
       : "no Capacity sheet in the EWO workbook"],
-    ["Planned load", fmtInt(planTotal), "hours the EWO plan asks for over the same days"],
-    ["Actual production", fmtInt(hrs(tot.prod)), fmtInt(tot.pcs) + " pieces, "
-      + fmtInt(Object.keys(tot.days).length) + " working days"],
-    ["Efficiency", pct(tot.prod, tot.avail) + "%", "produced hours against available hours"],
-    ["Capacity use", capTotal ? pct(hrs(tot.avail), capTotal) + "%" : "n/a",
-      "available hours against the Capacity sheet"],
+    ["Planned load", fmtInt(planTotal), "hours the EWO plan asks for " + span],
+    ["Actual production", fmtInt(hrs(tot.prod)), fmtInt(tot.pcs) + " pieces over "
+      + fmtInt(daysWorked) + " recorded working day" + (daysWorked === 1 ? "" : "s")],
+    ["Efficiency", pct(tot.prod, tot.avail) + "%", "produced against available, on those days"],
+    ["Capacity use", capRecTotal ? pct(hrs(tot.avail), capRecTotal) + "%" : "n/a",
+      "manned against the Capacity sheet, on those days"],
     ["Lost time", fmtInt(hrs(tot.lost)), tot.avail ? pct(tot.lost, tot.avail) + "% of available" : "none recorded"]
   ];
   els.sewKpis.innerHTML = tiles.map(function(t){
