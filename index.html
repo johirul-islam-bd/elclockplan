@@ -5335,10 +5335,14 @@ function buildSew(list){
   (list || []).forEach(function(o){
     var ms = parseDate(o.date);
     if(ms == null) return;
-    /* One row per line per day is marked as the day's final output. Counting
-       the others as well would report the same minutes twice. */
+    /* The flag marks the row whose pieces are the garments that left the
+       line; the unmarked rows of the same line-day are the same garments at
+       an earlier stage, so their pieces would be counted twice. Their hours
+       are not a repeat -- the line really did stand there for them -- so the
+       minutes are taken from every row and only the pieces are held to the
+       marked one. */
     var fin = String(o.final == null ? "" : o.final).trim().toLowerCase();
-    if(fin === "n" || fin === "no" || fin === "0" || fin === "false") return;
+    var isFinal = !(fin === "n" || fin === "no" || fin === "0" || fin === "false");
     function n(k){ var v = toNum(o[k]); return v == null ? 0 : v; }
     var availMin = n("availMin");
     var utilMin = n("utilMin") || availMin;        // older copies have only the one
@@ -5353,7 +5357,8 @@ function buildSew(list){
       people: n("sewers") + n("helpers"),
       sewers: n("sewers"),
       workHr: n("workHr"),
-      pcs: n("pcs"),
+      pcs: isFinal ? n("pcs") : 0,
+      isFinal: isFinal,
       availMin: availMin,
       utilMin: utilMin,
       lostMin: n("lostMin"),
@@ -5717,7 +5722,7 @@ function renderFabricFloor(){
   var capTotal = cap ? cap.reduce(function(a2, v){ return a2 + v; }, 0) : 0;
   var days = Object.keys(act).length;
   els.fabKpis.innerHTML = [
-    ["Knitting capacity", fmtInt(capTotal), CAPACITY.fabricDays
+    ["Fabric Delivery Capacity", fmtInt(capTotal), CAPACITY.fabricDays
       ? "kg from the Capacity sheet, the whole mill" : "no fabric capacity in the Capacity sheet"],
     ["Planned InHouse", fmtInt(planTotal), "kg the EWO plan asks for over these days"],
     ["Fresh delivered", fmtInt(actTotal), fmtInt(days) + " day" + (days === 1 ? "" : "s") + " with a delivery"],
@@ -5839,10 +5844,15 @@ function renderSewFloor(){
   rows.forEach(function(s){
     var uk = unitKey(s.unit);
     var u = byUnit[uk] || (byUnit[uk] = { avail: 0, util: 0, prod: 0, lost: 0, pcs: 0,
-                                          days: {}, sewers: 0, helpers: 0, rows: 0 });
+                                          days: {}, sewers: 0, helpers: 0, rows: 0,
+                                          pcsWorkers: 0 });
     u.avail += s.availMin; u.util += s.utilMin; u.prod += s.prodMin;
     u.lost += s.lostMin; u.pcs += s.pcs; u.rows++;
     u.sewers += s.sewers; u.helpers += s.people - s.sewers;
+    /* The manning behind the pieces, which is not the manning behind the
+       hours: a row that is not the day's final output lends its minutes to
+       the floor's total but has no finished garments to its name. */
+    if(s.isFinal) u.pcsWorkers += s.people;
     u.days[s.d] = true;
   });
 
@@ -5903,7 +5913,7 @@ function renderSewFloor(){
   function cells(label, v, capH, planH, actH){
     var days = v ? Object.keys(v.days).length : 0;
     var people = v && v.rows ? (v.sewers + v.helpers) / v.rows : 0;
-    var workers = v && v.rows ? v.sewers + v.helpers : 0;
+    var workers = v ? v.pcsWorkers : 0;
     return '<td>' + esc(label) + '</td>'
       + '<td class="num">' + fmtInt(days) + '</td>'
       + '<td class="num">' + fmtInt(capH) + '</td>'
@@ -5921,7 +5931,8 @@ function renderSewFloor(){
   var body = units.map(function(u){
     return '<tr>' + cells(u, byUnit[unitKey(u)], unitCap[u], unitPlan[u], unitAct[u]) + '</tr>';
   }).join("");
-  var tot = { avail: 0, util: 0, prod: 0, lost: 0, pcs: 0, sewers: 0, helpers: 0, rows: 0, days: {} };
+  var tot = { avail: 0, util: 0, prod: 0, lost: 0, pcs: 0, sewers: 0, helpers: 0, rows: 0,
+               days: {}, pcsWorkers: 0 };
   var totCap = 0, totPlan = 0, totAct = 0;
   units.forEach(function(u){
     var v = byUnit[unitKey(u)];
@@ -5929,6 +5940,7 @@ function renderSewFloor(){
     if(!v) return;
     tot.avail += v.avail; tot.util += v.util; tot.prod += v.prod; tot.lost += v.lost;
     tot.pcs += v.pcs; tot.sewers += v.sewers; tot.helpers += v.helpers; tot.rows += v.rows;
+    tot.pcsWorkers += v.pcsWorkers;
     Object.keys(v.days).forEach(function(d){ tot.days[d] = true; });
   });
   /* "Listed", not "all": this table carries every unit the Capacity sheet
