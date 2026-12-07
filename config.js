@@ -82,10 +82,10 @@ window.EWO_CONFIG = {
       tabs:   ["attention","timeline","capacity", "ott", "orders"]
     },
      "bp2@epylliongroup.com": {
-      tabs:   ["attention","timeline","capacity", "ott", "orders"]
+      tabs:   ["attention","timeline","capacity", "ott","delivery", "orders"]
     },
      "bp3@epylliongroup.com": {
-      tabs:   ["attention","timeline","capacity", "ott", "orders"]
+      tabs:   ["attention","timeline","capacity", "ott","delivery", "orders"]
     },
      "bp4@epylliongroup.com": {
       tabs:   ["attention","timeline","capacity", "ott", "orders"]
